@@ -1,0 +1,508 @@
+// ===== Configuration =====
+const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const API_URL = isLocal ? 'http://localhost:3333' : '/api';
+
+// ===== Pricing Table =====
+const PRICE_TABLE = {
+  1: 39.90,
+  2: 70.00,
+  3: 100.00,
+  4: 130.00,
+};
+const EXTRA_CUP_PRICE = 30.00;
+
+function calculatePrice(qty) {
+  if (qty <= 4) return PRICE_TABLE[qty];
+  return 150.00 + (qty - 5) * EXTRA_CUP_PRICE;
+}
+
+function formatPrice(value) {
+  const parts = value.toFixed(2).split('.');
+  return { integer: parts[0], decimal: parts[1] };
+}
+
+// ===== DOM Elements =====
+const form = document.getElementById('pix-form');
+const formCard = document.getElementById('form-card');
+const resultCard = document.getElementById('result-card');
+const btnGerar = document.getElementById('btn-gerar');
+const btnText = document.querySelector('.btn-text');
+const btnLoader = document.querySelector('.btn-loader');
+const errorMessage = document.getElementById('error-message');
+const nomeInput = document.getElementById('nome');
+const vendedorSelect = document.getElementById('vendedor');
+
+// Quantity elements
+const qtyValue = document.getElementById('qty-value');
+const qtyMinus = document.getElementById('qty-minus');
+const qtyPlus = document.getElementById('qty-plus');
+const qtyPriceInfo = document.getElementById('qty-price-info');
+const priceAmount = document.getElementById('price-amount');
+const priceCents = document.getElementById('price-cents');
+const priceRows = document.querySelectorAll('.price-row');
+
+// Tab elements
+const tabBtns = document.querySelectorAll('.tab-btn');
+const tabContents = document.querySelectorAll('.tab-content');
+
+let currentQty = 1;
+let vendedoresCache = [];
+
+// ===== Quantity Controls =====
+function updatePriceDisplay() {
+  const price = calculatePrice(currentQty);
+  const { integer, decimal } = formatPrice(price);
+
+  priceAmount.textContent = integer;
+  priceCents.textContent = `,${decimal}`;
+
+  const copoLabel = currentQty === 1 ? 'copo' : 'copos';
+  qtyPriceInfo.textContent = `${currentQty} ${copoLabel}`;
+
+  priceRows.forEach((row, index) => {
+    row.classList.remove('active');
+    if (currentQty <= 4 && index === currentQty - 1) {
+      row.classList.add('active');
+    } else if (currentQty >= 5 && index === 4) {
+      row.classList.add('active');
+    }
+  });
+
+  qtyValue.textContent = currentQty;
+  qtyValue.classList.remove('pop');
+  qtyValue.offsetHeight;
+  qtyValue.classList.add('pop');
+}
+
+qtyMinus.addEventListener('click', () => {
+  if (currentQty > 1) { currentQty--; updatePriceDisplay(); }
+});
+
+qtyPlus.addEventListener('click', () => {
+  if (currentQty < 50) { currentQty++; updatePriceDisplay(); }
+});
+
+updatePriceDisplay();
+
+// ===== Tab Navigation =====
+tabBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tabId = btn.dataset.tab;
+
+    tabBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    tabContents.forEach(c => c.style.display = 'none');
+    document.getElementById(`tab-content-${tabId}`).style.display = 'block';
+
+    if (tabId === 'vendas') loadVendas();
+    if (tabId === 'vendedores') loadVendedoresList();
+  });
+});
+
+// ===== Load Vendedores into Select =====
+async function loadVendedores() {
+  try {
+    const response = await fetch(`${API_URL}/vendedores`);
+    vendedoresCache = await response.json();
+
+    vendedorSelect.innerHTML = '<option value="">Selecione o vendedor...</option>';
+
+    if (vendedoresCache.length === 0) {
+      vendedorSelect.innerHTML = '<option value="">Nenhum vendedor cadastrado</option>';
+      return;
+    }
+
+    vendedoresCache.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = v.nome;
+      vendedorSelect.appendChild(opt);
+    });
+
+    // Restore saved vendedor from cache
+    const savedVendedor = localStorage.getItem('vendedor_selecionado');
+    if (savedVendedor && vendedoresCache.some(v => v.id === savedVendedor)) {
+      vendedorSelect.value = savedVendedor;
+    }
+
+    // Also populate the filter
+    const filterEl = document.getElementById('filter-vendedor');
+    filterEl.innerHTML = '<option value="todos">Todos</option>';
+    vendedoresCache.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.nome;
+      opt.textContent = v.nome;
+      filterEl.appendChild(opt);
+    });
+  } catch (err) {
+    console.error('Erro ao carregar vendedores:', err);
+    vendedorSelect.innerHTML = '<option value="">Erro ao carregar</option>';
+  }
+}
+
+loadVendedores();
+
+// Save vendedor selection to localStorage
+vendedorSelect.addEventListener('change', () => {
+  if (vendedorSelect.value) {
+    localStorage.setItem('vendedor_selecionado', vendedorSelect.value);
+  }
+});
+
+// ===== Show/Hide Error =====
+function showError(message) {
+  errorMessage.textContent = message;
+  errorMessage.style.display = 'block';
+  errorMessage.style.animation = 'none';
+  errorMessage.offsetHeight;
+  errorMessage.style.animation = 'shake 0.4s ease-in-out';
+}
+
+function hideError() {
+  errorMessage.style.display = 'none';
+}
+
+// ===== Loading State =====
+function setLoading(loading) {
+  btnGerar.disabled = loading;
+  btnText.style.display = loading ? 'none' : 'flex';
+  btnLoader.style.display = loading ? 'flex' : 'none';
+}
+
+// ===== Form Submit =====
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideError();
+
+  const nome = nomeInput.value.trim();
+  const vendedor_id = vendedorSelect.value;
+  const quantidade = currentQty;
+  const valor = calculatePrice(quantidade);
+
+  if (!vendedor_id) {
+    showError('Por favor, selecione o vendedor.');
+    vendedorSelect.focus();
+    return;
+  }
+
+  if (!nome || nome.length < 2) {
+    showError('Por favor, informe o nome do cliente.');
+    nomeInput.focus();
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const response = await fetch(`${API_URL}/gerar-pix`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nome_cliente: nome,
+        vendedor_id,
+        quantidade,
+        valor,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Erro ao gerar cobrança PIX.');
+    }
+
+    // Find vendedor name
+    const vendedorNome = vendedoresCache.find(v => v.id === vendedor_id)?.nome || vendedor_id;
+    showResult(data, nome, vendedorNome, quantidade, valor);
+  } catch (err) {
+    console.error('Error:', err);
+    showError(err.message || 'Erro de conexão.');
+  } finally {
+    setLoading(false);
+  }
+});
+
+// ===== Show Result =====
+function showResult(data, nome, vendedorNome, quantidade, valor) {
+  formCard.style.display = 'none';
+  resultCard.style.display = 'block';
+
+  const qrImg = document.getElementById('qr-code-img');
+  if (data.qrCodeImage) {
+    qrImg.src = `data:image/png;base64,${data.qrCodeImage}`;
+  }
+
+  document.getElementById('pix-code').value = data.pixCode || '';
+  document.getElementById('info-vendedor').textContent = vendedorNome;
+  document.getElementById('info-nome').textContent = nome;
+
+  const copoLabel = quantidade === 1 ? 'Copo' : 'Copos';
+  document.getElementById('info-produto').textContent = `${quantidade} ${copoLabel}`;
+  document.getElementById('info-valor').textContent = `R$ ${valor.toFixed(2).replace('.', ',')}`;
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ===== Copy Button =====
+document.getElementById('btn-copy').addEventListener('click', async () => {
+  const pixCode = document.getElementById('pix-code').value;
+  if (!pixCode) return;
+
+  try {
+    await navigator.clipboard.writeText(pixCode);
+    const feedback = document.getElementById('copy-feedback');
+    feedback.style.display = 'inline-block';
+    setTimeout(() => { feedback.style.display = 'none'; }, 2500);
+  } catch (err) {
+    const input = document.getElementById('pix-code');
+    input.select();
+    document.execCommand('copy');
+  }
+});
+
+// ===== New Charge Button =====
+document.getElementById('btn-new').addEventListener('click', () => {
+  resultCard.style.display = 'none';
+  formCard.style.display = 'block';
+  form.reset();
+  currentQty = 1;
+  updatePriceDisplay();
+  hideError();
+
+  // Restore saved vendedor
+  const saved = localStorage.getItem('vendedor_selecionado');
+  if (saved) vendedorSelect.value = saved;
+
+  formCard.style.animation = 'none';
+  formCard.offsetHeight;
+  formCard.style.animation = 'slideUp 0.4s ease-out';
+});
+
+// ========================================
+// VENDAS TAB
+// ========================================
+const filterVendedor = document.getElementById('filter-vendedor');
+const btnRefresh = document.getElementById('btn-refresh');
+const vendasList = document.getElementById('vendas-list');
+const vendasEmpty = document.getElementById('vendas-empty');
+
+filterVendedor.addEventListener('change', loadVendas);
+btnRefresh.addEventListener('click', loadVendas);
+
+async function loadVendas() {
+  const vendedor = filterVendedor.value;
+
+  vendasList.innerHTML = `
+    <div class="vendas-loading">
+      <svg class="spinner" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
+      </svg>
+      Carregando vendas...
+    </div>
+  `;
+  vendasEmpty.style.display = 'none';
+
+  try {
+    const response = await fetch(`${API_URL}/vendas?vendedor=${vendedor}`);
+    const vendas = await response.json();
+
+    if (!Array.isArray(vendas) || vendas.length === 0) {
+      vendasList.innerHTML = '';
+      vendasEmpty.style.display = 'flex';
+      updateStats([]);
+      return;
+    }
+
+    vendasEmpty.style.display = 'none';
+    updateStats(vendas);
+    renderVendas(vendas);
+  } catch (err) {
+    console.error('Erro ao carregar vendas:', err);
+    vendasList.innerHTML = '<div class="vendas-empty"><p>Erro ao carregar vendas.</p></div>';
+  }
+}
+
+function updateStats(vendas) {
+  const total = vendas.length;
+  const pending = vendas.filter(v => v.status === 'PENDING').length;
+  const received = vendas.filter(v =>
+    v.status === 'RECEIVED' || v.status === 'CONFIRMED' || v.status === 'RECEIVED_IN_CASH'
+  ).length;
+  const overdue = vendas.filter(v => v.status === 'OVERDUE').length;
+
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-pending').textContent = pending;
+  document.getElementById('stat-received').textContent = received;
+  document.getElementById('stat-overdue').textContent = overdue;
+}
+
+function renderVendas(vendas) {
+  vendasList.innerHTML = vendas.map(venda => {
+    const statusClass = getStatusClass(venda.status);
+    const statusLabel = getStatusLabel(venda.status);
+    const date = new Date(venda.created_at).toLocaleDateString('pt-BR', {
+      day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+
+    const qty = venda.quantidade || '?';
+    const copoLabel = qty === 1 ? 'copo' : 'copos';
+
+    return `
+      <div class="venda-item">
+        <div class="venda-info">
+          <div class="venda-nome">${escapeHtml(venda.nome_cliente)}</div>
+          <div class="venda-meta">
+            <span class="venda-vendedor">${escapeHtml(venda.vendedor)}</span>
+            <span>${qty} ${copoLabel}</span>
+            <span>${date}</span>
+          </div>
+        </div>
+        <span class="status-badge ${statusClass}">${statusLabel}</span>
+        <div class="venda-valor">R$ ${Number(venda.valor).toFixed(2).replace('.', ',')}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getStatusClass(status) {
+  switch (status) {
+    case 'PENDING': return 'status-pending';
+    case 'RECEIVED':
+    case 'CONFIRMED': return 'status-received';
+    case 'RECEIVED_IN_CASH': return 'status-received-cash';
+    case 'OVERDUE': return 'status-overdue';
+    case 'DELETED': return 'status-deleted';
+    case 'REFUNDED': return 'status-refunded';
+    default: return 'status-pending';
+  }
+}
+
+function getStatusLabel(status) {
+  switch (status) {
+    case 'PENDING': return 'Pendente';
+    case 'RECEIVED': return 'Recebido';
+    case 'CONFIRMED': return 'Confirmado';
+    case 'RECEIVED_IN_CASH': return 'Recebido';
+    case 'OVERDUE': return 'Vencido';
+    case 'DELETED': return 'Excluído';
+    case 'REFUNDED': return 'Estornado';
+    default: return status;
+  }
+}
+
+// ========================================
+// VENDEDORES TAB
+// ========================================
+const vendedorForm = document.getElementById('vendedor-form');
+const vendedorNomeInput = document.getElementById('vendedor-nome');
+const vendedorCpfInput = document.getElementById('vendedor-cpf');
+const vendedorError = document.getElementById('vendedor-error');
+const vendedorSuccess = document.getElementById('vendedor-success');
+const vendedoresList = document.getElementById('vendedores-list');
+const btnAddVendedor = document.getElementById('btn-add-vendedor');
+
+// CPF mask for vendedor
+vendedorCpfInput.addEventListener('input', (e) => {
+  let value = e.target.value.replace(/\D/g, '');
+  if (value.length > 11) value = value.slice(0, 11);
+
+  if (value.length > 9) {
+    value = value.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4');
+  } else if (value.length > 6) {
+    value = value.replace(/(\d{3})(\d{3})(\d{1,3})/, '$1.$2.$3');
+  } else if (value.length > 3) {
+    value = value.replace(/(\d{3})(\d{1,3})/, '$1.$2');
+  }
+
+  e.target.value = value;
+});
+
+vendedorForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  vendedorError.style.display = 'none';
+  vendedorSuccess.style.display = 'none';
+
+  const nome = vendedorNomeInput.value.trim();
+  const cpf = vendedorCpfInput.value.replace(/\D/g, '');
+
+  if (!nome || nome.length < 2) {
+    vendedorError.textContent = 'Informe o nome do vendedor.';
+    vendedorError.style.display = 'block';
+    return;
+  }
+
+  if (cpf.length !== 11) {
+    vendedorError.textContent = 'CPF inválido.';
+    vendedorError.style.display = 'block';
+    return;
+  }
+
+  btnAddVendedor.disabled = true;
+
+  try {
+    const response = await fetch(`${API_URL}/vendedores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome, cpf_cnpj: cpf }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Erro ao criar vendedor.');
+    }
+
+    vendedorSuccess.textContent = `✓ Vendedor "${nome}" cadastrado com sucesso!`;
+    vendedorSuccess.style.display = 'block';
+    vendedorForm.reset();
+
+    // Reload everywhere
+    await loadVendedoresList();
+    await loadVendedores();
+
+    setTimeout(() => { vendedorSuccess.style.display = 'none'; }, 3000);
+  } catch (err) {
+    vendedorError.textContent = err.message;
+    vendedorError.style.display = 'block';
+  } finally {
+    btnAddVendedor.disabled = false;
+  }
+});
+
+async function loadVendedoresList() {
+  try {
+    const response = await fetch(`${API_URL}/vendedores`);
+    const vendedores = await response.json();
+
+    if (!vendedores.length) {
+      vendedoresList.innerHTML = '<div class="vendas-empty"><p>Nenhum vendedor cadastrado</p></div>';
+      return;
+    }
+
+    vendedoresList.innerHTML = vendedores.map(v => {
+      const initials = v.nome.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+      const cpfFormatted = v.cpf_cnpj.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+
+      return `
+        <div class="vendedor-item">
+          <div class="vendedor-avatar">${initials}</div>
+          <div class="vendedor-item-info">
+            <div class="vendedor-item-nome">${escapeHtml(v.nome)}</div>
+            <div class="vendedor-item-cpf">${cpfFormatted}</div>
+          </div>
+          <span class="vendedor-item-badge">${v.asaas_customer_id ? 'Ativo' : 'Pendente'}</span>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Erro ao carregar vendedores:', err);
+    vendedoresList.innerHTML = '<div class="vendas-empty"><p>Erro ao carregar vendedores.</p></div>';
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}

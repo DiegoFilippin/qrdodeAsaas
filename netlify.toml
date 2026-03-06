@@ -1,0 +1,27 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# Redirects para as API routes
+[[redirects]]
+  from = "/api/vendedores"
+  to = "/.netlify/functions/vendedores"
+  status = 200
+
+[[redirects]]
+  from = "/api/gerar-pix"
+  to = "/.netlify/functions/gerar-pix"
+  status = 200
+
+[[redirects]]
+  from = "/api/vendas"
+  to = "/.netlify/functions/vendas"
+  status = 200
+
+[[redirects]]
+  from = "/api/webhook/asaas"
+  to = "/.netlify/functions/webhook-asaas"
+  status = 200

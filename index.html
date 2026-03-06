@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Gerador de cobrança PIX - Copos Personalizados">
+    <title>Cobrança PIX - Copos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="background-effects">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+
+    <main class="container">
+        <!-- Product Banner -->
+        <div class="product-banner">
+            <img src="product.png" alt="Copos St. Patrick's Day">
+        </div>
+
+        <!-- Tab Navigation -->
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="nova-cobranca" id="tab-nova">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                Nova Cobrança
+            </button>
+            <button class="tab-btn" data-tab="vendas" id="tab-vendas">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <rect x="2" y="3" width="20" height="18" rx="2" />
+                    <path d="M8 7h8M8 11h8M8 15h4" />
+                </svg>
+                Vendas
+            </button>
+            <button class="tab-btn" data-tab="vendedores" id="tab-vendedores">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Vendedores
+            </button>
+        </nav>
+
+        <!-- ===== TAB: Nova Cobrança ===== -->
+        <div id="tab-content-nova-cobranca" class="tab-content active">
+
+            <!-- Card do Formulário -->
+            <div id="form-card" class="card">
+                <div class="card-header">
+                    <div class="icon-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" class="pix-icon">
+                            <path
+                                d="M13.17 2.83l5 5a1 1 0 0 1 0 1.41l-5 5a1 1 0 0 1-1.41 0l-5-5a1 1 0 0 1 0-1.41l5-5a1 1 0 0 1 1.41 0z" />
+                            <path d="M5.83 13.17l5 5a1 1 0 0 1 0 1.41l-5 5" />
+                            <path d="M18.17 13.17l-5 5a1 1 0 0 0 0 1.41l5 5" />
+                        </svg>
+                    </div>
+                    <h1>Cobrança PIX</h1>
+                    <p class="subtitle">Copos Personalizados</p>
+                </div>
+
+                <!-- Quantity Selector -->
+                <div class="qty-selector">
+                    <label>Quantidade de Copos</label>
+                    <div class="qty-controls">
+                        <button type="button" id="qty-minus" class="qty-btn">−</button>
+                        <span id="qty-value" class="qty-value">1</span>
+                        <button type="button" id="qty-plus" class="qty-btn">+</button>
+                    </div>
+                    <div class="qty-price-info" id="qty-price-info">1 copo</div>
+                </div>
+
+                <div class="price-tag">
+                    <span class="currency">R$</span>
+                    <span class="amount" id="price-amount">39</span>
+                    <span class="cents" id="price-cents">,90</span>
+                </div>
+
+                <!-- Price table -->
+                <div class="price-table">
+                    <div class="price-row"><span>1 copo</span><span>R$ 39,90</span></div>
+                    <div class="price-row"><span>2 copos</span><span>R$ 70,00</span></div>
+                    <div class="price-row"><span>3 copos</span><span>R$ 100,00</span></div>
+                    <div class="price-row"><span>4 copos</span><span>R$ 130,00</span></div>
+                    <div class="price-row"><span>5+ copos</span><span>R$ 30,00/cada</span></div>
+                </div>
+
+                <form id="pix-form" autocomplete="off">
+                    <div class="input-group">
+                        <label for="vendedor">Vendedor</label>
+                        <div class="input-wrapper">
+                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                            </svg>
+                            <select id="vendedor" name="vendedor" required>
+                                <option value="">Carregando vendedores...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="nome">Nome do cliente</label>
+                        <div class="input-wrapper">
+                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                            <input type="text" id="nome" name="nome" placeholder="Ex: João da Silva" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-gerar" class="btn-primary">
+                        <span class="btn-text">Gerar PIX</span>
+                        <span class="btn-loader" style="display: none;">
+                            <svg class="spinner" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none"
+                                    stroke-dasharray="31.4 31.4" stroke-linecap="round" />
+                            </svg>
+                            Gerando...
+                        </span>
+                    </button>
+                </form>
+
+                <div id="error-message" class="error-message" style="display: none;"></div>
+            </div>
+
+            <!-- Card do Resultado PIX -->
+            <div id="result-card" class="card result-card" style="display: none;">
+                <div class="card-header">
+                    <div class="success-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                            <polyline points="22 4 12 14.01 9 11.01" />
+                        </svg>
+                    </div>
+                    <h2>PIX Gerado com Sucesso!</h2>
+                    <p class="subtitle">Escaneie o QR Code ou copie o código</p>
+                </div>
+
+                <div class="qr-container">
+                    <div class="qr-frame">
+                        <img id="qr-code-img" src="" alt="QR Code PIX">
+                    </div>
+                </div>
+
+                <div class="copy-section">
+                    <label>Código Copia e Cola</label>
+                    <div class="copy-wrapper">
+                        <input type="text" id="pix-code" readonly>
+                        <button type="button" id="btn-copy" class="btn-copy" title="Copiar código">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                        </button>
+                    </div>
+                    <span id="copy-feedback" class="copy-feedback" style="display: none;">✓ Copiado!</span>
+                </div>
+
+                <div class="charge-info">
+                    <div class="info-row">
+                        <span class="info-label">Vendedor</span>
+                        <span id="info-vendedor" class="info-value"></span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Cliente</span>
+                        <span id="info-nome" class="info-value"></span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Produto</span>
+                        <span id="info-produto" class="info-value"></span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Valor</span>
+                        <span id="info-valor" class="info-value highlight"></span>
+                    </div>
+                </div>
+
+                <button type="button" id="btn-new" class="btn-secondary">
+                    Nova Cobrança
+                </button>
+            </div>
+        </div>
+
+        <!-- ===== TAB: Vendas ===== -->
+        <div id="tab-content-vendas" class="tab-content" style="display: none;">
+            <div class="card vendas-card">
+                <div class="vendas-header">
+                    <h2>Vendas Geradas</h2>
+                    <div class="vendas-filter">
+                        <select id="filter-vendedor">
+                            <option value="todos">Todos</option>
+                        </select>
+                        <button type="button" id="btn-refresh" class="btn-icon" title="Atualizar">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="23 4 23 10 17 10" />
+                                <polyline points="1 20 1 14 7 14" />
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="vendas-stats">
+                    <div class="stat-card">
+                        <span class="stat-value" id="stat-total">0</span>
+                        <span class="stat-label">Total</span>
+                    </div>
+                    <div class="stat-card stat-pending">
+                        <span class="stat-value" id="stat-pending">0</span>
+                        <span class="stat-label">Pendentes</span>
+                    </div>
+                    <div class="stat-card stat-received">
+                        <span class="stat-value" id="stat-received">0</span>
+                        <span class="stat-label">Recebidos</span>
+                    </div>
+                    <div class="stat-card stat-overdue">
+                        <span class="stat-value" id="stat-overdue">0</span>
+                        <span class="stat-label">Vencidos</span>
+                    </div>
+                </div>
+
+                <!-- Lista de vendas -->
+                <div id="vendas-list" class="vendas-list">
+                    <div class="vendas-loading">
+                        <svg class="spinner" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none"
+                                stroke-dasharray="31.4 31.4" stroke-linecap="round" />
+                        </svg>
+                        Carregando vendas...
+                    </div>
+                </div>
+
+                <div id="vendas-empty" class="vendas-empty" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="18" rx="2" />
+                        <path d="M8 7h8M8 11h8M8 15h4" />
+                    </svg>
+                    <p>Nenhuma venda encontrada</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== TAB: Vendedores ===== -->
+        <div id="tab-content-vendedores" class="tab-content" style="display: none;">
+            <div class="card vendedores-card">
+                <div class="vendas-header">
+                    <h2>Vendedores</h2>
+                </div>
+
+                <!-- Formulário novo vendedor -->
+                <form id="vendedor-form" class="vendedor-form" autocomplete="off">
+                    <div class="vendedor-form-row">
+                        <div class="input-group compact">
+                            <label for="vendedor-nome">Nome</label>
+                            <input type="text" id="vendedor-nome" placeholder="Nome do vendedor" required>
+                        </div>
+                        <div class="input-group compact">
+                            <label for="vendedor-cpf">CPF</label>
+                            <input type="text" id="vendedor-cpf" placeholder="000.000.000-00" required maxlength="14">
+                        </div>
+                        <button type="submit" class="btn-add" id="btn-add-vendedor">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="5" x2="12" y2="19" />
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="vendedor-error" class="error-message" style="display: none;"></div>
+                    <div id="vendedor-success" class="success-message" style="display: none;"></div>
+                </form>
+
+                <!-- Lista de vendedores -->
+                <div id="vendedores-list" class="vendedores-list"></div>
+            </div>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
