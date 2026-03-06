@@ -1277,6 +1277,230 @@ body {
   white-space: nowrap;
 }
 
+/* ===== Payment Status Banner ===== */
+.payment-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--radius-md);
+  margin-bottom: 20px;
+  transition: all 0.5s ease;
+}
+
+.status-waiting {
+  background: rgba(243, 156, 18, 0.1);
+  border: 1.5px solid rgba(243, 156, 18, 0.25);
+}
+
+.status-paid {
+  background: rgba(46, 204, 113, 0.12);
+  border: 1.5px solid rgba(46, 204, 113, 0.35);
+  animation: paid-pulse 1s ease-out;
+}
+
+@keyframes paid-pulse {
+  0% {
+    transform: scale(1);
+  }
+
+  30% {
+    transform: scale(1.03);
+  }
+
+  60% {
+    transform: scale(0.99);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.status-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.status-waiting .status-icon {
+  background: rgba(243, 156, 18, 0.15);
+  color: var(--warning);
+}
+
+.status-paid .status-icon {
+  background: rgba(46, 204, 113, 0.2);
+  color: var(--success);
+}
+
+.spinner-status {
+  width: 24px;
+  height: 24px;
+  animation: spin 1.2s linear infinite;
+}
+
+.status-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.status-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.status-waiting .status-title {
+  color: var(--warning);
+}
+
+.status-paid .status-title {
+  color: var(--success);
+  font-size: 1.15rem;
+}
+
+.status-subtitle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.check-icon-svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* QR Code paid overlay */
+.qr-frame.paid {
+  position: relative;
+  opacity: 0.4;
+}
+
+.qr-frame.paid::after {
+  content: '✓ PAGO';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(46, 204, 113, 0.25);
+  color: var(--success);
+  font-size: 2rem;
+  font-weight: 800;
+  border-radius: inherit;
+  letter-spacing: 0.05em;
+}
+
+/* ===== Prominent New Charge Button ===== */
+.btn-new-charge {
+  width: 100%;
+  padding: 18px 24px;
+  margin-top: 16px;
+  background: var(--accent-gradient);
+  border: 1.5px solid rgba(196, 164, 82, 0.3);
+  border-radius: var(--radius-md);
+  color: #fff;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-new-charge svg {
+  width: 22px;
+  height: 22px;
+}
+
+.btn-new-charge:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 25px var(--accent-primary-glow), var(--shadow-gold);
+}
+
+.btn-new-charge:active {
+  transform: translateY(0);
+}
+
+.btn-new-charge.pulse {
+  animation: btn-glow-pulse 2s ease-in-out infinite;
+}
+
+@keyframes btn-glow-pulse {
+
+  0%,
+  100% {
+    box-shadow: 0 4px 15px var(--accent-primary-glow);
+  }
+
+  50% {
+    box-shadow: 0 4px 35px var(--accent-primary-glow), 0 0 60px rgba(46, 204, 113, 0.15);
+  }
+}
+
+/* ===== Login Modal ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-card);
+  border: 1px solid rgba(196, 164, 82, 0.15);
+  border-radius: var(--radius-xl);
+  padding: 36px 32px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: slideUp 0.3s ease-out;
+}
+
+.modal-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.modal-header svg {
+  width: 40px;
+  height: 40px;
+  color: var(--accent-secondary);
+  margin-bottom: 12px;
+}
+
+.modal-header h3 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: var(--gold-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 4px;
+}
+
+.modal-header p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 520px) {
   body {
@@ -1328,5 +1552,9 @@ body {
 
   .product-banner img {
     height: 120px;
+  }
+
+  .modal-card {
+    padding: 28px 20px;
   }
 }

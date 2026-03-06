@@ -1,6 +1,20 @@
 // ===== Configuration =====
 const API_URL = 'http://localhost:3333';
 
+// Supabase Realtime Client
+const SUPABASE_URL = 'https://cgiigjiulurmiunmakpt.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNnaWlnaml1bHVybWl1bm1ha3B0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAxNTQzNzIsImV4cCI6MjA4NTczMDM3Mn0.B34FYhmR5ACmvEsTS484EfQupWrHbCPDT212TJqp_F8';
+
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let realtimeSubscription = null;
+let currentPaymentId = null;
+
+// ===== Login Config =====
+const AUTH_CREDENTIALS = {
+  email: 'dev@synsoft.com.br',
+  password: 'N3xm3dia99!',
+};
+
 // ===== Pricing Table =====
 const PRICE_TABLE = {
   1: 39.90,
@@ -44,6 +58,14 @@ const priceRows = document.querySelectorAll('.price-row');
 const tabBtns = document.querySelectorAll('.tab-btn');
 const tabContents = document.querySelectorAll('.tab-content');
 
+// Status elements
+const statusBanner = document.getElementById('payment-status-banner');
+const statusIcon = document.getElementById('status-icon');
+const statusTitle = document.getElementById('status-title');
+const statusSubtitle = document.getElementById('status-subtitle');
+const qrFrame = document.getElementById('qr-frame');
+const copySection = document.getElementById('copy-section');
+
 let currentQty = 1;
 let vendedoresCache = [];
 
@@ -83,20 +105,74 @@ qtyPlus.addEventListener('click', () => {
 
 updatePriceDisplay();
 
-// ===== Tab Navigation =====
+// ===== Tab Navigation with Login Protection =====
 tabBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     const tabId = btn.dataset.tab;
 
-    tabBtns.forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    // Protect vendedores tab with login
+    if (tabId === 'vendedores') {
+      if (!sessionStorage.getItem('vendedores_auth')) {
+        showLoginModal();
+        return;
+      }
+    }
 
-    tabContents.forEach(c => c.style.display = 'none');
-    document.getElementById(`tab-content-${tabId}`).style.display = 'block';
-
-    if (tabId === 'vendas') loadVendas();
-    if (tabId === 'vendedores') loadVendedoresList();
+    switchTab(tabId);
   });
+});
+
+function switchTab(tabId) {
+  tabBtns.forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+
+  tabContents.forEach(c => c.style.display = 'none');
+  document.getElementById(`tab-content-${tabId}`).style.display = 'block';
+
+  if (tabId === 'vendas') loadVendas();
+  if (tabId === 'vendedores') loadVendedoresList();
+}
+
+// ===== Login Modal =====
+const loginModal = document.getElementById('login-modal');
+const loginForm = document.getElementById('login-form');
+const loginError = document.getElementById('login-error');
+const btnCancelLogin = document.getElementById('btn-cancel-login');
+
+function showLoginModal() {
+  loginModal.style.display = 'flex';
+  loginError.style.display = 'none';
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-senha').value = '';
+  document.getElementById('login-email').focus();
+}
+
+function hideLoginModal() {
+  loginModal.style.display = 'none';
+}
+
+loginForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const senha = document.getElementById('login-senha').value;
+
+  if (email === AUTH_CREDENTIALS.email && senha === AUTH_CREDENTIALS.password) {
+    sessionStorage.setItem('vendedores_auth', 'true');
+    hideLoginModal();
+    switchTab('vendedores');
+  } else {
+    loginError.textContent = 'Email ou senha incorretos.';
+    loginError.style.display = 'block';
+    loginError.style.animation = 'none';
+    loginError.offsetHeight;
+    loginError.style.animation = 'shake 0.4s ease-in-out';
+  }
+});
+
+btnCancelLogin.addEventListener('click', hideLoginModal);
+
+loginModal.addEventListener('click', (e) => {
+  if (e.target === loginModal) hideLoginModal();
 });
 
 // ===== Load Vendedores into Select =====
@@ -214,6 +290,10 @@ form.addEventListener('submit', async (e) => {
     // Find vendedor name
     const vendedorNome = vendedoresCache.find(v => v.id === vendedor_id)?.nome || vendedor_id;
     showResult(data, nome, vendedorNome, quantidade, valor);
+
+    // Start realtime listening
+    startRealtimeListener(data.paymentId);
+
   } catch (err) {
     console.error('Error:', err);
     showError(err.message || 'Erro de conexão.');
@@ -226,6 +306,9 @@ form.addEventListener('submit', async (e) => {
 function showResult(data, nome, vendedorNome, quantidade, valor) {
   formCard.style.display = 'none';
   resultCard.style.display = 'block';
+
+  // Reset status to waiting
+  setPaymentStatus('PENDING');
 
   const qrImg = document.getElementById('qr-code-img');
   if (data.qrCodeImage) {
@@ -240,7 +323,103 @@ function showResult(data, nome, vendedorNome, quantidade, valor) {
   document.getElementById('info-produto').textContent = `${quantidade} ${copoLabel}`;
   document.getElementById('info-valor').textContent = `R$ ${valor.toFixed(2).replace('.', ',')}`;
 
+  currentPaymentId = data.paymentId;
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ===== Payment Status Updates =====
+function setPaymentStatus(status) {
+  const isPaid = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(status);
+
+  if (isPaid) {
+    statusBanner.className = 'payment-status-banner status-paid';
+    statusIcon.innerHTML = `
+      <svg class="check-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+        <polyline points="22 4 12 14.01 9 11.01" />
+      </svg>
+    `;
+    statusTitle.textContent = '✓ PAGAMENTO CONFIRMADO!';
+    statusSubtitle.textContent = 'O pagamento foi recebido com sucesso';
+
+    // Add overlay to QR code
+    qrFrame.classList.add('paid');
+
+    // Pulse the new charge button
+    document.getElementById('btn-new').classList.add('pulse');
+
+    // Scroll to top to see the status
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  } else if (status === 'OVERDUE') {
+    statusBanner.className = 'payment-status-banner status-waiting';
+    statusBanner.style.background = 'rgba(231, 76, 60, 0.1)';
+    statusBanner.style.borderColor = 'rgba(231, 76, 60, 0.25)';
+    statusIcon.innerHTML = `
+      <svg class="check-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--danger)">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="15" y1="9" x2="9" y2="15" />
+        <line x1="9" y1="9" x2="15" y2="15" />
+      </svg>
+    `;
+    statusTitle.textContent = 'Cobrança Vencida';
+    statusTitle.style.color = 'var(--danger)';
+    statusSubtitle.textContent = 'O prazo do pagamento expirou';
+
+  } else {
+    // Pending / Waiting
+    statusBanner.className = 'payment-status-banner status-waiting';
+    statusBanner.style.background = '';
+    statusBanner.style.borderColor = '';
+    statusIcon.innerHTML = `
+      <svg class="spinner-status" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
+      </svg>
+    `;
+    statusTitle.textContent = 'Aguardando Pagamento';
+    statusTitle.style.color = '';
+    statusSubtitle.textContent = 'O QR Code está ativo';
+
+    qrFrame.classList.remove('paid');
+    document.getElementById('btn-new').classList.remove('pulse');
+  }
+}
+
+// ===== Supabase Realtime Listener =====
+function startRealtimeListener(paymentId) {
+  // Cleanup previous subscription
+  stopRealtimeListener();
+
+  console.log(`📡 Realtime: ouvindo pagamento ${paymentId}...`);
+
+  realtimeSubscription = supabaseClient
+    .channel(`payment-${paymentId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'vendas_copos',
+        filter: `payment_id=eq.${paymentId}`,
+      },
+      (payload) => {
+        console.log('📡 Realtime update:', payload.new.status);
+        const newStatus = payload.new.status;
+        setPaymentStatus(newStatus);
+      }
+    )
+    .subscribe((status) => {
+      console.log(`📡 Realtime status: ${status}`);
+    });
+}
+
+function stopRealtimeListener() {
+  if (realtimeSubscription) {
+    supabaseClient.removeChannel(realtimeSubscription);
+    realtimeSubscription = null;
+    console.log('📡 Realtime: desconectado');
+  }
 }
 
 // ===== Copy Button =====
@@ -262,6 +441,10 @@ document.getElementById('btn-copy').addEventListener('click', async () => {
 
 // ===== New Charge Button =====
 document.getElementById('btn-new').addEventListener('click', () => {
+  // Stop listening
+  stopRealtimeListener();
+  currentPaymentId = null;
+
   resultCard.style.display = 'none';
   formCard.style.display = 'block';
   form.reset();
@@ -272,6 +455,10 @@ document.getElementById('btn-new').addEventListener('click', () => {
   // Restore saved vendedor
   const saved = localStorage.getItem('vendedor_selecionado');
   if (saved) vendedorSelect.value = saved;
+
+  // Reset QR frame
+  qrFrame.classList.remove('paid');
+  document.getElementById('btn-new').classList.remove('pulse');
 
   formCard.style.animation = 'none';
   formCard.offsetHeight;
