@@ -1032,6 +1032,36 @@ body {
   white-space: nowrap;
 }
 
+.venda-actions-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-ver-qr {
+  background: var(--accent-gradient);
+  border: none;
+  border-radius: var(--radius-sm);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-ver-qr:hover {
+  transform: scale(1.1);
+  box-shadow: 0 4px 10px rgba(196, 164, 82, 0.3);
+}
+
+.btn-ver-qr svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* Status Badges */
 .status-badge {
   display: inline-flex;
@@ -1091,6 +1121,43 @@ body {
 .status-deleted::before,
 .status-refunded::before {
   background: var(--text-muted);
+}
+
+/* ===== Pagination Controls ===== */
+.pagination-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 10px;
+}
+
+.btn-page {
+  background: var(--bg-input);
+  border: 1px solid rgba(196, 164, 82, 0.2);
+  color: var(--text-primary);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all var(--transition-fast);
+}
+
+.btn-page:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.btn-page:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: rgba(196, 164, 82, 0.05);
+}
+
+.page-info {
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }
 
 /* ===== Vendas Loading / Empty ===== */

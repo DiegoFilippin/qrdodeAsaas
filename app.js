@@ -307,6 +307,8 @@ function showResult(data, nome, vendedorNome, quantidade, valor) {
   const qrImg = document.getElementById('qr-code-img');
   if (data.qrCodeImage) {
     qrImg.src = `data:image/png;base64,${data.qrCodeImage}`;
+  } else if (data.qrCodeUrl) {
+    qrImg.src = data.qrCodeUrl;
   }
 
   document.getElementById('pix-code').value = data.pixCode || '';
@@ -467,6 +469,10 @@ const btnRefresh = document.getElementById('btn-refresh');
 const vendasList = document.getElementById('vendas-list');
 const vendasEmpty = document.getElementById('vendas-empty');
 
+let todasVendas = [];
+let currentPage = 1;
+const itemsPerPage = 20;
+
 filterVendedor.addEventListener('change', loadVendas);
 btnRefresh.addEventListener('click', loadVendas);
 
@@ -490,13 +496,17 @@ async function loadVendas() {
     if (!Array.isArray(vendas) || vendas.length === 0) {
       vendasList.innerHTML = '';
       vendasEmpty.style.display = 'flex';
+      const pag = document.getElementById('vendas-pagination');
+      if (pag) pag.style.display = 'none';
       updateStats([]);
       return;
     }
 
     vendasEmpty.style.display = 'none';
     updateStats(vendas);
-    renderVendas(vendas);
+    todasVendas = vendas;
+    currentPage = 1;
+    renderVendas();
   } catch (err) {
     console.error('Erro ao carregar vendas:', err);
     vendasList.innerHTML = '<div class="vendas-empty"><p>Erro ao carregar vendas.</p></div>';
@@ -517,8 +527,12 @@ function updateStats(vendas) {
   document.getElementById('stat-overdue').textContent = overdue;
 }
 
-function renderVendas(vendas) {
-  vendasList.innerHTML = vendas.map(venda => {
+function renderVendas() {
+  const start = (currentPage - 1) * itemsPerPage;
+  const end = start + itemsPerPage;
+  const vendasToRender = todasVendas.slice(start, end);
+
+  vendasList.innerHTML = vendasToRender.map((venda, index) => {
     const statusClass = getStatusClass(venda.status);
     const statusLabel = getStatusLabel(venda.status);
     const date = new Date(venda.created_at).toLocaleDateString('pt-BR', {
@@ -527,6 +541,14 @@ function renderVendas(vendas) {
 
     const qty = venda.quantidade || '?';
     const copoLabel = qty === 1 ? 'copo' : 'copos';
+
+    let actionButton = '';
+    if (venda.status === 'PENDING' && venda.pix_code) {
+      const globalIndex = start + index;
+      actionButton = `<button class="btn-ver-qr" title="Ver QR Code" onclick="reopenQRCode(${globalIndex})">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h6v6H3z"/><path d="M15 3h6v6h-6z"/><path d="M3 15h6v6H3z"/><path d="M21 21v-6h-6"/><path d="M21 15v6"/><path d="M15 15v6"/><path d="M18 15v6"/></svg>
+      </button>`;
+    }
 
     return `
       <div class="venda-item">
@@ -538,12 +560,60 @@ function renderVendas(vendas) {
             <span>${date}</span>
           </div>
         </div>
-        <span class="status-badge ${statusClass}">${statusLabel}</span>
-        <div class="venda-valor">R$ ${Number(venda.valor).toFixed(2).replace('.', ',')}</div>
+        <div class="venda-actions-container">
+          <span class="status-badge ${statusClass}">${statusLabel}</span>
+          <div class="venda-valor">R$ ${Number(venda.valor).toFixed(2).replace('.', ',')}</div>
+          ${actionButton}
+        </div>
       </div>
     `;
   }).join('');
+
+  renderPagination();
 }
+
+function renderPagination() {
+  let paginationContainer = document.getElementById('vendas-pagination');
+  if (!paginationContainer) {
+    paginationContainer = document.createElement('div');
+    paginationContainer.id = 'vendas-pagination';
+    paginationContainer.className = 'pagination-controls';
+    vendasList.parentNode.insertBefore(paginationContainer, vendasList.nextSibling);
+  }
+
+  const totalPages = Math.ceil(todasVendas.length / itemsPerPage);
+  if (totalPages <= 1) {
+    paginationContainer.style.display = 'none';
+    return;
+  }
+
+  paginationContainer.style.display = 'flex';
+  paginationContainer.innerHTML = `
+    <button class="btn-page" onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''}>Anterior</button>
+    <span class="page-info">Página ${currentPage} de ${totalPages}</span>
+    <button class="btn-page" onclick="changePage(1)" ${currentPage === totalPages ? 'disabled' : ''}>Próxima</button>
+  `;
+}
+
+window.changePage = function (delta) {
+  currentPage += delta;
+  renderVendas();
+};
+
+window.reopenQRCode = function (index) {
+  const venda = todasVendas[index];
+  if (!venda || !venda.pix_code) return;
+
+  const data = {
+    pixCode: venda.pix_code,
+    paymentId: venda.payment_id,
+    qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(venda.pix_code)}`
+  };
+
+  showResult(data, venda.nome_cliente, venda.vendedor, venda.quantidade, venda.valor);
+  startRealtimeListener(venda.payment_id);
+  switchTab('nova-cobranca');
+};
 
 function getStatusClass(status) {
   switch (status) {
