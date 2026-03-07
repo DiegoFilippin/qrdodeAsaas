@@ -42,7 +42,6 @@ const btnGerar = document.getElementById('btn-gerar');
 const btnText = document.querySelector('.btn-text');
 const btnLoader = document.querySelector('.btn-loader');
 const errorMessage = document.getElementById('error-message');
-const nomeInput = document.getElementById('nome');
 const vendedorSelect = document.getElementById('vendedor');
 
 // Quantity elements
@@ -250,7 +249,8 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   hideError();
 
-  const nome = nomeInput.value.trim();
+  const randomChar = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const nome = `Venda-${randomChar}`;
   const vendedor_id = vendedorSelect.value;
   const quantidade = currentQty;
   const valor = calculatePrice(quantidade);
@@ -258,12 +258,6 @@ form.addEventListener('submit', async (e) => {
   if (!vendedor_id) {
     showError('Por favor, selecione o vendedor.');
     vendedorSelect.focus();
-    return;
-  }
-
-  if (!nome || nome.length < 2) {
-    showError('Por favor, informe o nome do cliente.');
-    nomeInput.focus();
     return;
   }
 
