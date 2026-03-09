@@ -499,11 +499,13 @@ async function loadVendas() {
       const pag = document.getElementById('vendas-pagination');
       if (pag) pag.style.display = 'none';
       updateStats([]);
+      renderChart([]);
       return;
     }
 
     vendasEmpty.style.display = 'none';
     updateStats(vendas);
+    renderChart(vendas);
     todasVendas = vendas;
     currentPage = 1;
     renderVendas();
@@ -527,6 +529,80 @@ function updateStats(vendas) {
   document.getElementById('stat-overdue').textContent = overdue;
 }
 
+let vendasChart = null;
+
+function renderChart(vendas) {
+  const ctx = document.getElementById('vendas-chart');
+  if (!ctx || typeof Chart === 'undefined') return;
+
+  const paidSales = vendas.filter(v => ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(v.status));
+
+  const groupedData = {};
+
+  paidSales.forEach(venda => {
+    const d = new Date(venda.created_at);
+
+    const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}`;
+    const displayLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h`;
+
+    const qty = venda.quantidade || 1;
+
+    if (!groupedData[sortKey]) {
+      groupedData[sortKey] = { label: displayLabel, count: 0 };
+    }
+    groupedData[sortKey].count += qty;
+  });
+
+  const sortedKeys = Object.keys(groupedData).sort();
+  const labels = sortedKeys.map(k => groupedData[k].label);
+  const data = sortedKeys.map(k => groupedData[k].count);
+
+  if (vendasChart) {
+    vendasChart.destroy();
+  }
+
+  vendasChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Copos Vendidos (Por Hora)',
+        data: data,
+        borderColor: '#2ecc71',
+        backgroundColor: 'rgba(46, 204, 113, 0.2)',
+        borderWidth: 2,
+        tension: 0.3,
+        fill: true,
+        pointBackgroundColor: '#c4a452',
+        pointBorderColor: '#fff',
+        pointRadius: 4,
+        pointHoverRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          labels: { color: '#f0ead6' }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#b8a97e' },
+          grid: { color: 'rgba(196, 164, 82, 0.1)' }
+        },
+        y: {
+          beginAtZero: true,
+          ticks: { color: '#b8a97e', stepSize: 1 },
+          grid: { color: 'rgba(196, 164, 82, 0.1)' }
+        }
+      }
+    }
+  });
+}
+
 function renderVendas() {
   const start = (currentPage - 1) * itemsPerPage;
   const end = start + itemsPerPage;
@@ -546,7 +622,7 @@ function renderVendas() {
     if (venda.status === 'PENDING' && venda.pix_code) {
       const globalIndex = start + index;
       actionButton = `<button class="btn-ver-qr" title="Ver QR Code" onclick="reopenQRCode(${globalIndex})">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h6v6H3z"/><path d="M15 3h6v6h-6z"/><path d="M3 15h6v6H3z"/><path d="M21 21v-6h-6"/><path d="M21 15v6"/><path d="M15 15v6"/><path d="M18 15v6"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h6v6H3z" /><path d="M15 3h6v6h-6z" /><path d="M3 15h6v6H3z" /><path d="M21 21v-6h-6" /><path d="M21 15v6" /><path d="M15 15v6" /><path d="M18 15v6" /></svg>
       </button>`;
     }
 
@@ -722,8 +798,26 @@ vendedorForm.addEventListener('submit', async (e) => {
 
 async function loadVendedoresList() {
   try {
-    const response = await fetch(`${API_URL}/vendedores`);
-    const vendedores = await response.json();
+    const responseV = await fetch(`${API_URL}/vendedores`);
+    const vendedores = await responseV.json();
+
+    const responseVendas = await fetch(`${API_URL}/vendas?vendedor=todos`);
+    const vendas = await responseVendas.json();
+
+    const coposPagosPorVendedor = {};
+
+    if (Array.isArray(vendas)) {
+      vendas.forEach(v => {
+        const isPaid = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(v.status);
+        const qty = v.quantidade || 1;
+
+        if (!coposPagosPorVendedor[v.vendedor]) coposPagosPorVendedor[v.vendedor] = 0;
+
+        if (isPaid) {
+          coposPagosPorVendedor[v.vendedor] += qty;
+        }
+      });
+    }
 
     if (!vendedores.length) {
       vendedoresList.innerHTML = '<div class="vendas-empty"><p>Nenhum vendedor cadastrado</p></div>';
@@ -733,6 +827,7 @@ async function loadVendedoresList() {
     vendedoresList.innerHTML = vendedores.map(v => {
       const initials = v.nome.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
       const cpfFormatted = v.cpf_cnpj.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+      const coposPagos = coposPagosPorVendedor[v.nome] || 0;
 
       return `
         <div class="vendedor-item">
@@ -741,7 +836,12 @@ async function loadVendedoresList() {
             <div class="vendedor-item-nome">${escapeHtml(v.nome)}</div>
             <div class="vendedor-item-cpf">${cpfFormatted}</div>
           </div>
-          <span class="vendedor-item-badge">${v.asaas_customer_id ? 'Ativo' : 'Pendente'}</span>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+            <span class="vendedor-item-badge">${v.asaas_customer_id ? 'Ativo' : 'Pendente'}</span>
+            <span class="vendedor-item-badge" style="background: rgba(46,204,113,0.15); color: var(--success);">
+              ${coposPagos} copos vendidos
+            </span>
+          </div>
         </div>
       `;
     }).join('');

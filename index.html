@@ -12,6 +12,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
@@ -241,6 +242,12 @@
                         <span class="stat-value" id="stat-overdue">0</span>
                         <span class="stat-label">Vencidos</span>
                     </div>
+                </div>
+
+                <!-- Chart -->
+                <div class="vendas-chart-container"
+                    style="margin-top: 24px; margin-bottom: 24px; position: relative; height: 250px; background: rgba(10, 22, 12, 0.5); border-radius: var(--radius-md); border: 1px solid rgba(196, 164, 82, 0.08); padding: 16px;">
+                    <canvas id="vendas-chart"></canvas>
                 </div>
 
                 <!-- Lista de vendas -->
